@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Calendar event times follow the card's configured 12- or 24-hour time format, including the automatic Home Assistant profile setting.
+
 ## 1.0.2
 
 - The forecast comes back by itself after Home Assistant restarts: the subscription retries when the weather integration is not ready yet and subscribes again after a reconnection.
