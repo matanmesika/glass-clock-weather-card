@@ -32,6 +32,13 @@
   function langOf(hass) {
     return String((hass && ((hass.locale && hass.locale.language) || hass.language)) || navigator.language || 'en');
   }
+  function hour12For(tf, pref, l) {
+    if (tf === '12') return true;
+    if (tf === '24') return false;
+    if (pref === '12') return true;
+    if (pref === '24') return false;
+    try { return !!new Intl.DateTimeFormat(l, { hour: 'numeric' }).resolvedOptions().hour12; } catch (e) { return false; }
+  }
   function baseLang(l) { return String(l || 'en').toLowerCase().split(/[-_]/)[0]; }
   function fmt(v, d, l) {
     if (v == null || isNaN(v)) return '—';
@@ -371,7 +378,8 @@
       : x.date ? new Date(x.date + 'T00:00:00') : new Date(x.dateTime || x);
     return isNaN(d) ? null : d;
   }
-  function calItems(events, c, l) {
+  function calItems(events, c, hass) {
+    var l = langOf(hass), h12 = hour12For(c.time_format, hass && hass.locale && hass.locale.time_format, l);
     var t0 = new Date(); t0.setHours(0, 0, 0, 0);
     var t1 = new Date(t0.getTime() + 86400000), t2 = new Date(t0.getTime() + 2 * 86400000), out = [];
     var types = Array.isArray(c.calendar_types) ? c.calendar_types : [];
@@ -389,7 +397,7 @@
         });
       });
       var timed = ev.start && (ev.start.dateTime || (typeof ev.start === 'string' && ev.start.length > 10));
-      var time = timed && when === 'today' && s >= t0 ? s.toLocaleTimeString(l, { hour: '2-digit', minute: '2-digit' }) + ' ' : '';
+      var time = timed && when === 'today' && s >= t0 ? s.toLocaleTimeString(l, { hour: '2-digit', minute: '2-digit', hour12: h12 }) + ' ' : '';
       out.push({
         when: when, label: time + ((hit && hit.label) || sum), icon: (hit && hit.icon) || c.calendar_default_icon || 'mdi:calendar-star',
         color: rgb(hit && hit.color, rgb(c.calendar_default_color, '170,182,200')), sort: (when === 'today' ? 0 : 1e13) + s.getTime()
@@ -775,7 +783,7 @@
     _loadCal() {
       var self = this, c = this._config;
       calFetch(this._hass, c.calendar_entity).then(function (ev) {
-        var items = calItems(ev, c, langOf(self._hass)), key = JSON.stringify(items);
+        var items = calItems(ev, c, self._hass), key = JSON.stringify(items);
         if (key === self._ckey) return;
         self._ckey = key; self._cal = items; self._renderChips();
       });
@@ -785,15 +793,8 @@
     _tick() {
       var hh = this._$('hh'); if (!hh) return;
       var c = this._config, l = langOf(this._hass), d = new Date(), h = d.getHours(), s = d.getSeconds();
-      var tf = c.time_format, h12;
-      if (tf === '12') h12 = true;
-      else if (tf === '24') h12 = false;
-      else {
-        var pref = this._hass && this._hass.locale && this._hass.locale.time_format;
-        if (pref === '12') h12 = true;
-        else if (pref === '24') h12 = false;
-        else { try { h12 = !!new Intl.DateTimeFormat(l, { hour: 'numeric' }).resolvedOptions().hour12; } catch (e) { h12 = false; } }
-      }
+      var pref = this._hass && this._hass.locale && this._hass.locale.time_format;
+      var h12 = hour12For(c.time_format, pref, l);
       if (h12 !== this._h12) { this._h12 = h12; this._fit(); }
       var set = function (el, v) { if (el.textContent !== v) el.textContent = v; };
       set(hh, h12 ? String(h % 12 || 12) : ('0' + h).slice(-2));
